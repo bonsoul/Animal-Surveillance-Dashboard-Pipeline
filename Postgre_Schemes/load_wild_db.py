@@ -12,7 +12,6 @@ from sqlalchemy import create_engine, text
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CSV = PROJECT_ROOT / "Cleaned Data" / "wildlife_cleaned_df.csv"
-DEFAULT_DB_URL = "postgresql://postgres:1234@localhost:5432/VEES_DATABASE"
 
 
 def parse_args() -> argparse.Namespace:
@@ -35,8 +34,8 @@ def parse_args() -> argparse.Namespace:
 	parser.add_argument("--chunksize", type=int, default=1000)
 	parser.add_argument(
 		"--db-url",
-		default=os.environ.get("DATABASE_URL", DEFAULT_DB_URL),
-		help="PostgreSQL connection URL. Defaults to DATABASE_URL or the local database.",
+		default=os.environ.get("DATABASE_URL"),
+		help="Legacy PostgreSQL connection URL (or set DATABASE_URL).",
 	)
 	return parser.parse_args()
 
@@ -96,6 +95,8 @@ def load_to_postgres(
 
 def main() -> None:
 	args = parse_args()
+	if not args.db_url:
+		raise RuntimeError("Set DATABASE_URL to use this legacy PostgreSQL loader.")
 	csv_path = args.csv if args.csv.is_absolute() else PROJECT_ROOT / args.csv
 	df = load_csv(csv_path.resolve())
 	count = load_to_postgres(
