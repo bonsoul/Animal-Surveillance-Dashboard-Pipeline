@@ -17,9 +17,8 @@ Setup (one time):
 
     pip install sqlalchemy psycopg2-binary pandas
 
-Database credentials default to postgres/1234/localhost/5432/VEES_DATABASE
-below. To use different credentials without editing this file, set
-environment variables before running (PowerShell):
+This legacy loader requires PGPASSWORD. Set it and optionally override the
+other connection values before running (PowerShell):
 
     $env:PGUSER = "postgres"
     $env:PGPASSWORD = "yourpassword"
@@ -80,12 +79,9 @@ DEFAULT_INPUT = PROJECT_ROOT / "Cleaned Data" / "Kabs_cleaned.csv"
 # DATABASE CONFIGURATION
 # ============================================================
 
-# Local defaults for this hackathon project. Override any of these by
-# setting the matching environment variable before running the script,
-# e.g. in PowerShell:  $env:PGPASSWORD = "something_else"
+# Set PGPASSWORD and optionally override the connection fields below.
 DEFAULTS = {
     "PGUSER": "postgres",
-    "PGPASSWORD": "1234",
     "PGHOST": "localhost",
     "PGPORT": "5432",
     "PGDATABASE": "VEES_DATABASE",
@@ -93,12 +89,12 @@ DEFAULTS = {
 
 
 def load_config() -> dict:
-    """
-    Build database credentials: environment variables win if set,
-    otherwise fall back to the local defaults above.
-    """
-
+    """Build a connection configuration without a source-controlled password."""
+    password = os.environ.get("PGPASSWORD")
+    if not password:
+        raise RuntimeError("PGPASSWORD is required for this legacy PostgreSQL loader.")
     config = {key: os.environ.get(key, default) for key, default in DEFAULTS.items()}
+    config["PGPASSWORD"] = password
 
     log.info("Using database config (PGPASSWORD hidden): "
               "user=%s host=%s port=%s db=%s",
@@ -123,6 +119,10 @@ def get_engine(config: dict) -> Engine:
 
     return create_engine(database_url, pool_pre_ping=True)
 
+
+# ============================================================
+# TEST DATABASE CONNECTION
+# ============================================================
 
 def test_connection(engine: Engine) -> None:
     """
@@ -363,7 +363,11 @@ def upsert(
         with engine.begin() as connection:
             for start in range(0, total, batch_size):
                 batch = df.iloc[start:start + batch_size]
-                connection.execute(insert_sql, batch.to_dict(orient="records"))
+                records = [
+                    {str(key): value for key, value in record.items()}
+                    for record in batch.to_dict(orient="records")
+                ]
+                connection.execute(insert_sql, records)
                 log.info("  ...%s / %s rows upserted",
                          f"{min(start + batch_size, total):,}", f"{total:,}")
 

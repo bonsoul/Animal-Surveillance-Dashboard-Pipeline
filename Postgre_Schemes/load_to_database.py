@@ -18,6 +18,7 @@ Or specify the exact Parquet file:
 
 from pathlib import Path
 import argparse
+import os
 import sys
 
 import pandas as pd
@@ -32,13 +33,6 @@ from sqlalchemy.exc import SQLAlchemyError
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_FILE = PROJECT_ROOT / "Postgre_Schemes" / "schema.sql"
 
-# PostgreSQL settings
-DB_USER = "postgres"
-DB_PASSWORD = "1234"
-DB_HOST = "localhost"
-DB_PORT = "5432"
-DB_NAME = "VEES_DATABASE"
-
 # PostgreSQL destination
 DB_SCHEMA = "vees"
 DB_TABLE = "events_clean"
@@ -52,13 +46,9 @@ BATCH_SIZE = 5000
 # ============================================================
 
 def get_engine():
-
-    database_url = (
-        f"postgresql+psycopg2://"
-        f"{DB_USER}:{DB_PASSWORD}"
-        f"@{DB_HOST}:{DB_PORT}/"
-        f"{DB_NAME}"
-    )
+    database_url = os.environ.get("DATABASE_URL")
+    if not database_url:
+        raise RuntimeError("Set DATABASE_URL to use this legacy PostgreSQL loader.")
 
     return create_engine(
         database_url,
