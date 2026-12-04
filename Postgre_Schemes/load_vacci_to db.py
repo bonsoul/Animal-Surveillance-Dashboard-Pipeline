@@ -20,8 +20,8 @@ Setup (one time):
 
     pip install sqlalchemy psycopg2-binary pandas
 
-Database credentials default to postgres/1234/localhost/5432/VEES_DATABASE
-below. Override via environment variables before running (PowerShell):
+Set the connection values through environment variables before running
+(PowerShell):
 
     $env:PGUSER = "postgres"
     $env:PGPASSWORD = "yourpassword"
@@ -97,7 +97,6 @@ SCHEMA_NAME = "vees"
 
 DEFAULTS = {
     "PGUSER": "postgres",
-    "PGPASSWORD": "1234",
     "PGHOST": "localhost",
     "PGPORT": "5432",
     "PGDATABASE": "VEES_DATABASE",
@@ -105,7 +104,11 @@ DEFAULTS = {
 
 
 def load_config() -> dict:
+    password = os.environ.get("PGPASSWORD")
+    if not password:
+        raise RuntimeError("PGPASSWORD is required for this legacy PostgreSQL loader.")
     config = {key: os.environ.get(key, default) for key, default in DEFAULTS.items()}
+    config["PGPASSWORD"] = password
     log.info("Using database config (PGPASSWORD hidden): "
               "user=%s host=%s port=%s db=%s",
               config["PGUSER"], config["PGHOST"], config["PGPORT"], config["PGDATABASE"])
@@ -122,17 +125,6 @@ def get_engine(config: dict) -> Engine:
         f"@{config['PGHOST']}:{config['PGPORT']}/{config['PGDATABASE']}"
     )
     return create_engine(database_url, pool_pre_ping=True)
-
-
-def test_connection(engine: Engine) -> None:
-    log.info("Connecting to PostgreSQL...")
-    try:
-        with engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
-        log.info("✓ PostgreSQL connection successful.")
-    except SQLAlchemyError:
-        log.exception("✗ PostgreSQL connection failed.")
-        raise
 
 
 # ============================================================

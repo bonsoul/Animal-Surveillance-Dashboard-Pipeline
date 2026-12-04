@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -34,11 +35,16 @@ SOURCE_COLUMNS = {
 
 
 def get_engine():
-    database_url = (
-        f"postgresql+psycopg2://{os.getenv('PGUSER', 'postgres')}:"
-        f"{os.getenv('PGPASSWORD', '1234')}"
-        f"@{os.getenv('PGHOST', 'localhost')}:{os.getenv('PGPORT', '5432')}"
-        f"/{os.getenv('PGDATABASE', 'VEES_DATABASE')}"
+    password = os.getenv("PGPASSWORD")
+    if not password:
+        raise RuntimeError("PGPASSWORD is required for this legacy PostgreSQL loader.")
+    database_url = URL.create(
+        "postgresql+psycopg2",
+        username=os.getenv("PGUSER", "postgres"),
+        password=password,
+        host=os.getenv("PGHOST", "localhost"),
+        port=int(os.getenv("PGPORT", "5432")),
+        database=os.getenv("PGDATABASE", "VEES_DATABASE"),
     )
     return create_engine(database_url, pool_pre_ping=True)
 

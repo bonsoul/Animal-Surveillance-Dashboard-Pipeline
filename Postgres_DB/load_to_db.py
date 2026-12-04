@@ -17,9 +17,8 @@ Setup (one time):
 
     pip install sqlalchemy psycopg2-binary pandas
 
-Database credentials default to postgres/1234/localhost/5432/VEES_DATABASE
-below. To use different credentials without editing this file, set
-environment variables before running (PowerShell):
+This legacy loader requires PGPASSWORD. Set it and optionally override the
+other connection values before running (PowerShell):
 
     $env:PGUSER = "postgres"
     $env:PGPASSWORD = "yourpassword"
@@ -84,7 +83,6 @@ DEFAULT_INPUT = PROJECT_ROOT / "Cleaned Data" / "Kabs_cleaned.csv"
 # e.g. in PowerShell:  $env:PGPASSWORD = "something_else"
 DEFAULTS = {
     "PGUSER": "postgres",
-    "PGPASSWORD": "1234",
     "PGHOST": "localhost",
     "PGPORT": "5432",
     "PGDATABASE": "VEES_DATABASE",
@@ -97,7 +95,11 @@ def load_config() -> dict:
     otherwise fall back to the local defaults above.
     """
 
+    password = os.environ.get("PGPASSWORD")
+    if not password:
+        raise RuntimeError("PGPASSWORD is required for this legacy PostgreSQL loader.")
     config = {key: os.environ.get(key, default) for key, default in DEFAULTS.items()}
+    config["PGPASSWORD"] = password
 
     log.info("Using database config (PGPASSWORD hidden): "
               "user=%s host=%s port=%s db=%s",
@@ -122,6 +124,10 @@ def get_engine(config: dict) -> Engine:
 
     return create_engine(database_url, pool_pre_ping=True)
 
+
+# ============================================================
+# TEST DATABASE CONNECTION
+# ============================================================
 
 def test_connection(engine: Engine) -> None:
     """

@@ -7,11 +7,10 @@ PostgreSQL, database VEES_DATABASE.
 Credentials:
     By default this reads the connection string from the DATABASE_URL
     environment variable so you don't hardcode a password in the script.
-    You can also pass --db-url explicitly if you'd rather match the
-    %sql postgresql://postgres:1234@localhost:5432/VEES_DATABASE
-    connection you were using in Jupyter, e.g.:
+    You can also pass --db-url explicitly, or set DATABASE_URL in the
+    environment. Do not put credentials in command history.
 
-        python load_to_postgres.py --db-url "postgresql://postgres:1234@localhost:5432/VEES_DATABASE"
+        python load_to_postgres.py --db-url "$DATABASE_URL"
 
 Usage:
     python load_to_postgres.py \\
@@ -34,7 +33,6 @@ from sqlalchemy import create_engine, text
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger("load_to_postgres")
 
-DEFAULT_DB_URL = "postgresql://postgres:1234@localhost:5432/VEES_DATABASE"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CSV = PROJECT_ROOT / "Cleaned Data" / "lims_cleaned.csv"
 
@@ -49,9 +47,8 @@ def parse_args() -> argparse.Namespace:
                          help="Destination schema (default: vees).")
     parser.add_argument(
         "--db-url",
-        default=os.environ.get("DATABASE_URL", DEFAULT_DB_URL),
-        help="SQLAlchemy connection string. Defaults to the DATABASE_URL "
-             "env var, falling back to the VEES_DATABASE connection.",
+        default=os.environ.get("DATABASE_URL"),
+        help="Legacy PostgreSQL connection string (or set DATABASE_URL).",
     )
     parser.add_argument(
         "--if-exists", choices=["fail", "replace", "append"], default="replace",
@@ -119,12 +116,8 @@ def load_to_db(df: pd.DataFrame, engine, table: str, schema: str,
 def main() -> None:
     args = parse_args()
 
-    if args.db_url == DEFAULT_DB_URL:
-        log.warning(
-            "Using the default hardcoded connection string. Prefer setting "
-            "the DATABASE_URL environment variable or passing --db-url so "
-            "the password isn't sitting in the script/shell history."
-        )
+    if not args.db_url:
+        raise RuntimeError("Set DATABASE_URL to use this legacy PostgreSQL loader.")
 
     csv_path = args.csv if args.csv.is_absolute() else PROJECT_ROOT / args.csv
     df = load_csv(csv_path)
