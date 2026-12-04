@@ -4,11 +4,20 @@ Cleans raw vaccination report data by dropping unnecessary columns,
 handling missing values appropriately, and saving to CSV.
 """
 
-import numpy as np
+from pathlib import Path
+
 import pandas as pd
 
 
-def clean_vaccination_data(input_path: str, output_path: str) -> pd.DataFrame:
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_INPUT = PROJECT_ROOT / "Raw_Datasets" / "reports_2026-08-18.xls"
+DEFAULT_OUTPUT = PROJECT_ROOT / "Cleaned Data" / "vaccination_cleaned.csv"
+
+
+def clean_vaccination_data(
+    input_path: str | Path = DEFAULT_INPUT,
+    output_path: str | Path = DEFAULT_OUTPUT,
+) -> pd.DataFrame:
     """
     Clean the raw vaccination data.
 
@@ -17,7 +26,7 @@ def clean_vaccination_data(input_path: str, output_path: str) -> pd.DataFrame:
     input_path : str
         Path to the raw Excel file.
     output_path : str
-        Path to save the cleaned CSV file.
+        Path to save the cleaned CSV.
 
     Returns
     -------
@@ -42,23 +51,27 @@ def clean_vaccination_data(input_path: str, output_path: str) -> pd.DataFrame:
     print(f"Dropped columns: {drop_cols}")
 
     # Numeric columns: keep as NaN (proper missing value)
-    num_cols = ["Latitude", "Longitude"]
-    df[num_cols] = df[num_cols].fillna(np.nan)
-
     # String columns: fill with "Unknown"
     str_cols = ["Specify other disease", "Vaccination Site(s)", "Submitter Organization"]
-    df[str_cols] = df[str_cols].fillna("Unknown")
+    present_str_cols = [column for column in str_cols if column in df.columns]
+    df[present_str_cols] = df[present_str_cols].fillna("Unknown")
 
     # Ensure correct data types
-    if "Total number vaccinated" in df.columns:
-        df["Total number vaccinated"] = pd.to_numeric(df["Total number vaccinated"], errors="coerce")
-    if "Number of beneficiaries (HHs)" in df.columns:
-        df["Number of beneficiaries (HHs)"] = pd.to_numeric(df["Number of beneficiaries (HHs)"], errors="coerce")
+    numeric_columns = [
+        "Latitude",
+        "Longitude",
+        "Total number vaccinated",
+        "Number of beneficiaries (HHs)",
+    ]
+    for column in numeric_columns:
+        if column in df.columns:
+            df[column] = pd.to_numeric(df[column], errors="coerce")
 
     print("\nCleaned data info:")
     print(df.info())
 
     # Save cleaned data
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(output_path, index=False)
     print(f"\nSaved cleaned data to {output_path}")
 
@@ -66,7 +79,4 @@ def clean_vaccination_data(input_path: str, output_path: str) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    INPUT_FILE = r"C:\Users\ADMIN\Documents\VEES_Bulletin_Hackathon\Datasets\reports_2026-08-18.xls"
-    OUTPUT_FILE = r"C:\Users\ADMIN\Documents\VEES_Bulletin_Hackathon\Datasets\vaccination_cleaned.csv"
-
-    cleaned_df = clean_vaccination_data(INPUT_FILE, OUTPUT_FILE)
+    clean_vaccination_data()

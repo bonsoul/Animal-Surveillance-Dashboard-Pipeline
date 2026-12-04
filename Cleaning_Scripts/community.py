@@ -8,9 +8,9 @@ INPUT_PATH = PROJECT_ROOT / "Raw_Datasets" / "Community Reports_ KABS.csv"
 OUTPUT_PATH = PROJECT_ROOT / "Cleaned Data" / "community_data.csv"
 
 
-def clean_community_data() -> pd.DataFrame:
+def clean_community_data(input_path: Path = INPUT_PATH) -> pd.DataFrame:
     """Load and clean the community reports dataset."""
-    comm_df = pd.read_csv(INPUT_PATH)
+    comm_df = pd.read_csv(input_path)
 
     # Remove submitter metadata and fields not needed for analysis.
     columns_to_drop = [
@@ -31,7 +31,7 @@ def clean_community_data() -> pd.DataFrame:
         "Location.1",
         "Unnamed: 27",
     ]
-    comm_df1 = comm_df.drop(columns=columns_to_drop)
+    comm_df1 = comm_df.drop(columns=columns_to_drop, errors="ignore")
 
     # Convert each field to the type needed for analysis.
     comm_df1["Date of Report"] = pd.to_datetime(

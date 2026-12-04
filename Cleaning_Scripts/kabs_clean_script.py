@@ -1,9 +1,9 @@
 """
 KABS livestock disease event data cleaning pipeline.
-Reads the raw ND1 form export, cleans it, and writes a silver-layer
-parquet ready for loading into PostgreSQL.
+Reads the raw ND1 form export, cleans it, and writes a silver-layer CSV
+ready for loading into Databend.
 
-Run: python clean_events.py --raw data/raw/combined_reports.xlsx --out data/silver/events_clean.parquet
+Run: python Cleaning_Scripts/kabs_clean_script.py
 """
 from __future__ import annotations
 
@@ -15,6 +15,9 @@ import pandas as pd
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("kabs_clean")
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_RAW = PROJECT_ROOT / "Raw_Datasets" / "combined_reports.xlsx"
+DEFAULT_OUTPUT = PROJECT_ROOT / "Cleaned Data" / "Kabs_cleaned.csv"
 
 # Columns confirmed unused for the silver layer. "Id" is kept — it's the
 # only natural primary key in the raw export; the original script dropped it.
@@ -127,7 +130,7 @@ def normalize_text(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def parse_control_method(df: pd.DataFrame) -> pd.DataFrame:
-    """'[Treatment, Vaccination]' -> ['Treatment', 'Vaccination'] for a Postgres text[] column."""
+    """Convert the control-method field to a list for analysis and CSV export."""
     df = df.copy()
     col = "Disease Control Method"
 
@@ -168,14 +171,14 @@ def run_pipeline(raw_path: Path, out_path: Path) -> pd.DataFrame:
         log.warning("Columns with remaining nulls:\n%s", remaining_nulls)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(out_path, index=False)
+    df.to_csv(out_path, index=False)
     log.info("Wrote %d rows -> %s", len(df), out_path)
     return df
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--raw", type=Path, default=Path("data/raw/combined_reports.xlsx"))
-    parser.add_argument("--out", type=Path, default=Path("data/silver/events_clean.parquet"))
+    parser.add_argument("--raw", type=Path, default=DEFAULT_RAW)
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
     run_pipeline(args.raw, args.out)
